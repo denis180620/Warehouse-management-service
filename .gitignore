@@ -1,0 +1,10 @@
+bin/
+obj/
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+.vs/
+package-lock.json
+*.dotSettings.user
+create-dotnet-devcert
