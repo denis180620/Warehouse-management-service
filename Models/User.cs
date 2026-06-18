@@ -5,6 +5,7 @@ namespace WebCompositionService.Server.Models
 {
     public class User : IdentityUser<int>
     {
+        public Guid Id { get; set; } = Guid.NewGuid();
         public string FullName { get; set; }
         public DateTime CreateAt { get; set; }
         public bool IsActive { get; set; } = true;

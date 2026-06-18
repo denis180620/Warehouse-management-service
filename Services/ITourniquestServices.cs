@@ -1,23 +1,23 @@
-﻿using System.Net.Http.Headers;
-using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using ResultsApiCalculation.ClassCraete;
 using WebCompositionService.Server.Common;
 using WebCompositionService.Server.DTOModel;
 using WebCompositionService.Server.Repositories;
-using WebCompositionService.Server.DTOModel;
+using HistoryWebComposition;
+using Microsoft.AspNetCore.Identity;
+using WebCompositionService.Server.Models;
 
 namespace WebCompositionService.Server.Services
 {
     public interface ITourniquestServices
     {
         Task<Result<TourniquestResponse>> CreateTourniquestAsync(CreateTourniquestRequest request);
-        Task<Result<TourniquestResponse>> AddToQuantityAsync(string name, int quantity, Guid expectedVersion);
-        Task<Result<TourniquestResponse>> RemoveFromQuantityAsync(string name, int quantity, Guid expectedVersion);
+        Task<Result<TourniquestResponse>> AddToQuantityAsync(string name, int quantity, Guid expectedVersion, Guid userId);
+        Task<Result<TourniquestResponse>> RemoveFromQuantityAsync(string name, int quantity, Guid expectedVersion, Guid userId);
         Task<Result<TourniquestResponse>> GetByNameAsync(string name, string sessionToken, TimeSpan date);
         Task<Result<List<TourniquestLowStockDto>>> GetQuantityAsync(int quantity);
-        Task<Result<TourniquestResponse>> AddToWiresAsync(string name, int quantity);
-        Task<Result<bool>> DeleteTourniquestAsync(string name);
+        Task<Result<TourniquestResponse>> AddToWiresAsync(string name, int quantity, Guid userId);
+        Task<Result<bool>> DeleteTourniquestAsync(string name, Guid userId);
         Task<Result<CursorResult<TourniquestListDto>>> GetTourniquestAsync(string? cursor,
         int limit,
         string? sortBy,
@@ -35,22 +35,31 @@ namespace WebCompositionService.Server.Services
 
     public class TourniquestService : ITourniquestServices
     {
+        private readonly UserManager<User> userManager;
+        private readonly IHistory _history;
         private readonly ITourniquestRepository _repository;
         private readonly ILogger<TourniquestService> _logger;
         private readonly ICompositionRepository _composition;
         private readonly OptionsDatabase _context;
 
-        public TourniquestService(ITourniquestRepository repository, ILogger<TourniquestService> logger, ICompositionRepository composition, OptionsDatabase context)
+        public TourniquestService(ITourniquestRepository repository, ILogger<TourniquestService> logger, ICompositionRepository composition, OptionsDatabase context, UserManager<User> userManager, IHistory history)
         {
             _repository = repository;
             _logger = logger;
             _composition = composition;
             _context = context;
+            this.userManager = userManager;
+            this._history = history;
         }
         public async Task<Result<TourniquestResponse>> CreateTourniquestAsync(CreateTourniquestRequest request)
         {
             try
             {
+                var user = await userManager.FindByIdAsync(request.UserId.ToString());
+                if (user == null)
+                {
+                    return Result<TourniquestResponse>.Failure("Пользователь не найден");
+                }
                 _logger.LogInformation("Создание нового жгута {Name}", request.Name);
 
                 if (string.IsNullOrWhiteSpace(request.Name))
@@ -97,6 +106,15 @@ namespace WebCompositionService.Server.Services
                     Composition = handlercomposition
 
                 };
+                var history = new HistoryOperation
+                {
+                    UserName = user.UserName,
+                    OperationType = "Создание жгута",
+                    TourniquestName = request.Name,
+                    Quantity = request.Quantity,
+                    OccurredAt = DateTime.UtcNow
+                };
+                await _history.CreateHistory(history);
                 await _composition.UpdateAsync(handlercomposition);
                 await _repository.AddAsync(tourniquest);
                 await _repository.SaveChangesAsync();
@@ -112,10 +130,15 @@ namespace WebCompositionService.Server.Services
             }
         }
 
-        public async Task<Result<TourniquestResponse>> AddToQuantityAsync(string name, int quantity, Guid expectedVersion)
+        public async Task<Result<TourniquestResponse>> AddToQuantityAsync(string name, int quantity, Guid expectedVersion, Guid userId)
         {
             try
             {
+                var user = await userManager.FindByIdAsync(userId.ToString());
+                if(user == null)
+                {
+                    return Result<TourniquestResponse>.Failure("Пользователь не найден");
+                }
                 _logger.LogInformation("Добавление жгутов в количестве {Quantity} к жгуту {Name}", name, quantity);
                 if (string.IsNullOrEmpty(name))
                 {
@@ -149,7 +172,17 @@ namespace WebCompositionService.Server.Services
                     return Result<TourniquestResponse>.Failure("Ошибка обновления повторите попытку позже");
                 }
                 var result = await _repository.GetByNameAsync(name);
-                
+                var history = new HistoryOperation
+                {
+                    UserName = user.UserName,
+                    OperationType = "Доавление жгутов на склад и списание заготовок с рабочего места",
+                    TourniquestName = name,
+                    Quantity = quantity,
+                    OldVersion = expectedVersion.ToString(),
+                    NewVersion = result.Version.ToString(),
+                    OccurredAt = DateTime.UtcNow
+                };
+                await _history.CreateHistory(history);
                 await _composition.SaveChengesAsync();
                 await _repository.SaveChangesAsync();
 
@@ -161,10 +194,15 @@ namespace WebCompositionService.Server.Services
                 return Result<TourniquestResponse>.Failure("Внутренняя ошибка сервера");
             }
         }
-        public async Task<Result<TourniquestResponse>> RemoveFromQuantityAsync(string name, int quantity, Guid expectedVersion)
+        public async Task<Result<TourniquestResponse>> RemoveFromQuantityAsync(string name, int quantity, Guid expectedVersion, Guid userId)
         {
             try
             {
+                var user = await userManager.FindByIdAsync(userId.ToString());
+                if (user == null)
+                {
+                    return Result<TourniquestResponse>.Failure("Пользователь не найден");
+                }
                 _logger.LogInformation("Списание {quantity} жгутов с {Name}", name, quantity);
                 if (string.IsNullOrEmpty(name))
                 {
@@ -198,7 +236,17 @@ namespace WebCompositionService.Server.Services
                     return Result<TourniquestResponse>.Failure("Ошибка обновления повторите попытку позже");
                 }
                 var result = await _repository.GetByNameAsync(name);
-                
+                var history = new HistoryOperation
+                {
+                    UserName = user.UserName,
+                    OperationType = "Списание жгутов со скалада",
+                    TourniquestName = name,
+                    Quantity = quantity,
+                    OldVersion = expectedVersion.ToString(),
+                    NewVersion = result.Version.ToString(),
+                    OccurredAt = DateTime.UtcNow
+                };
+                await _history.CreateHistory(history);
                 await _composition.SaveChengesAsync();
                 await _repository.SaveChangesAsync();
 
@@ -247,10 +295,15 @@ namespace WebCompositionService.Server.Services
                 return Result<List<TourniquestLowStockDto>>.Failure("Внутренняя ошибка сервера");
             }
         }
-        public async Task<Result<bool>> DeleteTourniquestAsync(string name)
+        public async Task<Result<bool>> DeleteTourniquestAsync(string name, Guid userId)
         {
             try
             {
+                var user = await userManager.FindByIdAsync(userId.ToString());
+                if (user == null)
+                {
+                    return Result<bool>.Failure("Пользователь не найден");
+                }
                 var tourniquest = await _repository.GetByNameAsync(name);
                 if (tourniquest == null)
                 {
@@ -262,6 +315,14 @@ namespace WebCompositionService.Server.Services
                     return Result<bool>.Failure("Ячейкка не найдена");
                 }
                 handlercomposition.NameTourniquest = "0";
+                var history = new HistoryOperation
+                {
+                    UserName = user.UserName,
+                    OperationType = "Удаление жгута",
+                    TourniquestName = name,
+                    OccurredAt = DateTime.UtcNow
+                };
+                await _history.CreateHistory(history);
                 await _composition.UpdateAsync(handlercomposition);
                 await _composition.SaveChengesAsync();
                 await _repository.DeleteAsync(tourniquest);
@@ -276,10 +337,15 @@ namespace WebCompositionService.Server.Services
             }
         }
         
-        public async Task <Result<TourniquestResponse>> AddToWiresAsync(string name, int quantity)
+        public async Task <Result<TourniquestResponse>> AddToWiresAsync(string name, int quantity, Guid userId)
         {
             try
             {
+                var user = await userManager.FindByIdAsync(userId.ToString());
+                if (user == null)
+                {
+                    return Result<TourniquestResponse>.Failure("Пользователь не найден");
+                }
                 _logger.LogInformation("Добавление заготовок на рабочее место {name}", name);
                 if (string.IsNullOrWhiteSpace(name))
                 {
@@ -295,6 +361,16 @@ namespace WebCompositionService.Server.Services
                     return Result<TourniquestResponse>.Failure("Жгут не найден");
                 }
                 handlername.QuantityWires += quantity;
+
+                var history = new HistoryOperation
+                {
+                    UserName = user.UserName,
+                    OperationType = "Добавление заготовок на рабочее место",
+                    TourniquestName = name,
+                    Quantity = quantity,
+                    OccurredAt = DateTime.UtcNow
+                };
+                await _history.CreateHistory(history);
                 await _repository.UpdateAsync(handlername);
                 await _repository.SaveChangesAsync();
 

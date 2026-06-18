@@ -36,6 +36,8 @@ namespace WebCompositionService.Server.DTOModel
     }
     public class CreateTourniquestRequest
     {
+        public Guid UserId{get; set;}
+
         [JsonPropertyName("name")]
         public string? Name { get; set; }
 
@@ -48,6 +50,7 @@ namespace WebCompositionService.Server.DTOModel
 
     public class UpdateTourniqiestRequest
     {
+        public Guid UserId { get; set; }
         public string? Name { get; set; }
         public int Quantity { get; set; }
         public Guid ExpectedVersion { get; set; }

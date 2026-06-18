@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
 using WebCompositionService.Server.DTOModel;
 using WebCompositionService.Server.Services;
+using System.Security.Claims;
 
 namespace WebCompositionService.Server.Controllers;
 
@@ -26,6 +27,7 @@ public class TourniquestController : ControllerBase
     {
         _logger.LogInformation("Получен запрос на  создание жгута {Name}", request.Name); 
 
+        request.UserId = GetUserIdFromToken();
         var result = await _services.CreateTourniquestAsync(request);
 
         if (!result.IsSuccess)
@@ -51,7 +53,9 @@ public class TourniquestController : ControllerBase
             return BadRequest(new { success = false, message = "Число жгутов должно быть полохительным и больше нуля" });
         }
 
-        var result = await _services.AddToQuantityAsync(request.Name, request.Quantity, request.ExpectedVersion);
+        request.UserId = GetUserIdFromToken();
+
+        var result = await _services.AddToQuantityAsync(request.Name, request.Quantity, request.ExpectedVersion, request.UserId);
 
         if (!result.IsSuccess)
         {
@@ -71,7 +75,8 @@ public class TourniquestController : ControllerBase
             return BadRequest(new { success = false, message = "Число жгутов должно быть положительным и больше нуля" });
         }
 
-        var result = await _services.RemoveFromQuantityAsync(request.Name, request.Quantity, request.ExpectedVersion);
+        request.UserId = GetUserIdFromToken();
+        var result = await _services.RemoveFromQuantityAsync(request.Name, request.Quantity, request.ExpectedVersion, request.UserId);
         if (!result.IsSuccess)
         {
             return result.ErrorMessage.Contains("недостаточно")
@@ -138,11 +143,12 @@ public class TourniquestController : ControllerBase
     [HttpDelete("delete/{name}")]
     public async Task<IActionResult> DeleteTourniquest(string name)
     {
+        var userId = GetUserIdFromToken();
         if (string.IsNullOrWhiteSpace(name))
         {
             return BadRequest(new { success = false, message = "Пустое имя" });
         }
-        var result = await _services.DeleteTourniquestAsync(name);
+        var result = await _services.DeleteTourniquestAsync(name, userId);
         if (!result.IsSuccess)
         {
             return NotFound(new { success = false, message = result.ErrorMessage });
@@ -153,7 +159,10 @@ public class TourniquestController : ControllerBase
     public async Task<IActionResult> UpdateWires(UpdateTourniqiestRequest request)
     {
         _logger.LogInformation("Принят запрос на добавление заготовок");
-        var result = await _services.AddToWiresAsync(request.Name, request.Quantity);
+        
+        request.UserId = GetUserIdFromToken();
+
+        var result = await _services.AddToWiresAsync(request.Name, request.Quantity, request.UserId);
         if (!result.IsSuccess)
         {
             return NotFound(new { success = false, message = result.ErrorMessage });
@@ -216,4 +225,14 @@ public class TourniquestController : ControllerBase
             period = new {from, to}
         });
     }
- }
+    private Guid GetUserIdFromToken()
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!Guid.TryParse(userIdClaim, out var userId))
+        {
+            throw new UnauthorizedAccessException("UserId not found is token");
+        }
+        return userId;
+
+    }
+}

@@ -1,8 +1,8 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
-using WebCompositionService.Server.Repositories;
 using WebCompositionService.Server.Services;
+using System.Security.Claims;
 
 namespace WebCompositionService.Server.Controllers
 {
@@ -25,6 +25,9 @@ namespace WebCompositionService.Server.Controllers
         public async Task<IActionResult> CreateComposition([FromBody] CreateCompositionRequest request)
         {
             _logger.LogInformation("Получен запрос на создание ячейки");
+
+            request.UserId = GetUserIdFromToken();
+
             var result = await _service.CreateCompositionAsync(request);
             if (!result.IsSuccess)
             {
@@ -55,16 +58,29 @@ namespace WebCompositionService.Server.Controllers
         [HttpDelete("delete/{name}")]
         public async Task<IActionResult> DeleteCompositions(double name)
         {
+            var userId = GetUserIdFromToken();
             if(name == 0)
             {
                 return BadRequest(new { success = false, message = "Пустое имя" });
             }
-            var result = await _service.DeleteComposition(name);
+            var result = await _service.DeleteComposition(name, userId);
             if (!result.IsSuccess)
             {
                 return BadRequest(new { success = false, message = result.ErrorMessage });
             }
             return Ok(new { success = true, message = $"Ячейка удаленна" });
+        }
+    
+
+    private Guid GetUserIdFromToken()
+        {
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if(!Guid.TryParse(userIdClaim, out var userId))
+            {
+                throw new UnauthorizedAccessException("UserId not found is token");
+            }
+            return userId;
+        
         }
     }
 }

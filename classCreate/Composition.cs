@@ -24,6 +24,7 @@
         public string? NewVersion { get; set; }
         public DateTime OccurredAt { get; set; }
         public string? UserName { get; set; }
+        public double CompositionCell {get; set;}
 
         // Внешний ключ
         public int? TourniquestId { get; set; }
