@@ -7,7 +7,12 @@ namespace HistoryWebComposition
     {
         public  Task<HistoryOperation> CreateHistory(HistoryOperation operation);
         public Task<bool> DeleteHistory(HistoryOperation operation);
-        public Task<List<HistoryOperation>> GetHistory();
+        public Task<HistoryOperation> GetHsitoryId(int id);
+        Task<List<HistoryOperation>> GetHistory(int limit);
+
+        Task<List<HistoryOperation>> GetHistoryPeriod(DateTime? from, DateTime? to,int limit);
+        Task<List<HistoryOperation>> GetHistoryPeriodFrom(DateTime? from, int limit);   
+        Task<List<HistoryOperation>> GetHistoryPeriodTo(DateTime? to, int limit);
     }
 
     public class History : IHistory
@@ -34,11 +39,35 @@ namespace HistoryWebComposition
                 throw new Exception("Ошибка записи", error);
             }
         }
-        public async Task<List<HistoryOperation>> GetHistory()
+        public async Task<List<HistoryOperation>> GetHistoryPeriod(DateTime? from, DateTime? to,int limit)
         {
             return await _context.HistoryOperations
                         .OrderByDescending(x => x.OccurredAt)
-                        .Take(50)
+                        .Where(x => x.OccurredAt >= from && x.OccurredAt <= to)
+                        .Take(limit)
+                        .ToListAsync();
+        }
+        public async Task<List<HistoryOperation>> GetHistoryPeriodFrom(DateTime? from, int limit)
+        {
+            return await _context.HistoryOperations
+                        .OrderByDescending(x => x.OccurredAt)
+                        .Where(x => x.OccurredAt >= from)
+                        .Take(limit)
+                        .ToListAsync();
+        }
+        public async Task<List<HistoryOperation>> GetHistoryPeriodTo(DateTime? to, int limit)
+        {
+            return await _context.HistoryOperations
+                        .OrderByDescending(x => x.OccurredAt)
+                        .Where(x => x.OccurredAt <= to)
+                        .Take(limit)
+                        .ToListAsync();
+        }
+        public async Task<List<HistoryOperation>> GetHistory(int limit)
+        {
+            return await _context.HistoryOperations
+                        .OrderByDescending(x => x.OccurredAt)
+                        .Take(limit)
                         .ToListAsync();
         }
         public async Task<bool> DeleteHistory(HistoryOperation operation)
@@ -47,6 +76,11 @@ namespace HistoryWebComposition
             await _context.SaveChangesAsync();
 
             return true;
+        }
+        public async Task<HistoryOperation> GetHsitoryId(int id)
+        {
+            var history = await _context.HistoryOperations.FirstOrDefaultAsync(h => h.Id == id);
+            return history;
         }
     }
 }

@@ -9,15 +9,11 @@ using WebCompositionService.Server.Models;
 using WebCompositionService.Server.Repositories;
 using WebCompositionService.Server.Services;
 using Microsoft.AspNetCore.CookiePolicy;
+using HistoryWebComposition;
 
 var builder = WebApplication.CreateBuilder(args);
 
-/*builder.Services.AddHttpsRedirection(options =>
-{
-    options.RedirectStatusCode = StatusCodes.Status307TemporaryRedirect;
-    options.HttpsPort = 7184;
-});*/
-// DbContext
+
 builder.Services.AddDbContext<OptionsDatabase>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
@@ -32,7 +28,9 @@ builder.Services.AddIdentity<User, Role>(options =>
     options.User.RequireUniqueEmail = true;
 })
 .AddEntityFrameworkStores<OptionsDatabase>()
-.AddDefaultTokenProviders();
+.AddDefaultTokenProviders()
+.AddUserManager<UserManager<User>>()
+.AddRoleManager<RoleManager<Role>>();
 
 // JWT Authentication
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
@@ -112,7 +110,8 @@ builder.Services.AddScoped<ITourniquestRepository, TourniquestRepository>();
 builder.Services.AddScoped<ICompositionService, CompositionService>();
 builder.Services.AddScoped<ITourniquestServices, TourniquestService>();
 builder.Services.AddScoped<IAuthServices, AuthServices>();
-
+builder.Services.AddScoped<IHistoryServices, HistoryServices>();
+builder.Services.AddScoped<IHistory, History>();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 

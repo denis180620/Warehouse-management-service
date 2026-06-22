@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Routing.Constraints;
 
 namespace WebCompositionService.Server.DTOModel
 {
@@ -8,6 +9,16 @@ namespace WebCompositionService.Server.DTOModel
         public string? NextCursor { get; set; }
         public bool HasMore { get; set; }
         public int TotalCount { get; set; }
+    }
+    public class HistoryResult<T>
+    {
+        public List<T> Items { get; set; } = new();
+        public Period period { get; set; }
+        public class Period
+        {
+            public DateTime? From {get; set;}
+            public DateTime? To {get; set;}
+        }
     }
     public class TourniquestListDto
     {
@@ -33,6 +44,7 @@ namespace WebCompositionService.Server.DTOModel
         public string? NewVersion { get; set; }
         public DateTime OccurredAt { get; set; }
         public string? UserName { get; set; }
+        public double CompositionCell {get; set;}
     }
     public class CreateTourniquestRequest
     {

@@ -10,7 +10,7 @@ using WebCompositionService.Server.DTOModel;
 
 namespace ResultsApiCalculation.ClassCraete
 {
-    public class OptionsDatabase : IdentityDbContext<User, Role, int>  // ← ИСПРАВЛЕНО!
+    public class OptionsDatabase : IdentityDbContext<User, Role, Guid>  
     {
         public DbSet<Tourniquest> Tourniquests { get; set; }
         public DbSet<Composition> Compositions { get; set; }
@@ -73,27 +73,27 @@ namespace ResultsApiCalculation.ClassCraete
                 entity.ToTable("Roles");
             });
 
-            modelBuilder.Entity<IdentityUserClaim<int>>(entity =>
+            modelBuilder.Entity<IdentityUserClaim<Guid>>(entity =>
             {
                 entity.ToTable("UserClaims");
             });
 
-            modelBuilder.Entity<IdentityUserRole<int>>(entity =>
+            modelBuilder.Entity<IdentityUserRole<Guid>>(entity =>
             {
                 entity.ToTable("UserRoles");
             });
 
-            modelBuilder.Entity<IdentityUserLogin<int>>(entity =>
+            modelBuilder.Entity<IdentityUserLogin<Guid>>(entity =>
             {
                 entity.ToTable("UserLogins");
             });
 
-            modelBuilder.Entity<IdentityRoleClaim<int>>(entity =>
+            modelBuilder.Entity<IdentityRoleClaim<Guid>>(entity =>
             {
                 entity.ToTable("RoleClaims");
             });
 
-            modelBuilder.Entity<IdentityUserToken<int>>(entity =>
+            modelBuilder.Entity<IdentityUserToken<Guid>>(entity =>
             {
                 entity.ToTable("UserTokens");
             });
@@ -107,7 +107,7 @@ namespace ResultsApiCalculation.ClassCraete
             var optionsBuilder = new DbContextOptionsBuilder<OptionsDatabase>();
 
             // Используйте правильный порт 5433 (как у вас в системе)
-            optionsBuilder.UseNpgsql("Host=localhost;Port=5433;Database=WebCompositionDb;Username=postgres;Password=postgres");
+            optionsBuilder.UseNpgsql("Host=localhost;Port=5432;Database=WebCompositionDb;Username=postgres;Password=postgres");
 
             return new OptionsDatabase(optionsBuilder.Options);
         }

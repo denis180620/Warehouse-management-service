@@ -159,7 +159,7 @@ public class TourniquestController : ControllerBase
     public async Task<IActionResult> UpdateWires(UpdateTourniqiestRequest request)
     {
         _logger.LogInformation("Принят запрос на добавление заготовок");
-        
+
         request.UserId = GetUserIdFromToken();
 
         var result = await _services.AddToWiresAsync(request.Name, request.Quantity, request.UserId);
@@ -168,62 +168,6 @@ public class TourniquestController : ControllerBase
             return NotFound(new { success = false, message = result.ErrorMessage });
         }
         return Ok(new { succces = true, data = result.Data, message = "Заготовки добавлены", newVersion = result.Data.Data.Version });
-    }
-    [HttpGet("list")]
-    public async Task<IActionResult> GetTourniquest(
-        [FromQuery] string? cursor = null,
-        [FromQuery] int limit = 20,
-        [FromQuery] string? sortBy = "createAt",
-        [FromQuery] string? sortOrder = "desc")
-    {
-        _logger.LogInformation("Запрос списка жгутов: cursor={Cursor}, limit={Limit}", cursor, limit);
-
-        if(limit > 100) limit = 100;
-        if(limit < 1) limit = 1;
-
-        var result = await _services.GetTourniquestAsync(cursor, limit, sortBy, sortOrder);
-
-        if (!result.IsSuccess)
-        {
-            return StatusCode(500, new {success = false, message = result.ErrorMessage});   
-        }
-        Response.Headers.Add("X-Total-Count", result.Data.TotalCount.ToString());
-
-        return Ok(new
-        {
-            succes = true,
-            data = result.Data.Items,
-            nextCursor = result.Data.NextCursor,
-            hasMore = result.Data.HasMore,
-            total = result.Data.TotalCount,
-            limit = limit
-        });
-    }
-    [HttpGet("history")]
-    public async Task<IActionResult> GetHistory(
-        [FromQuery] DateTime? from = null,
-        [FromQuery] DateTime? to = null,
-        [FromQuery] string? cursor = null,
-        [FromQuery] int limit = 50)
-    {
-        _logger.LogInformation("Запрос истории операций: from={From}, to={To}", from, to);
-
-        if(limit > 200) limit =200;
-
-        var result = await _services.GetHistoryAsync(from, to, cursor, limit);
-
-        if (!result.IsSuccess)
-        {
-            return StatusCode(500, new {success=false, messsage = result.ErrorMessage});
-        }
-        return Ok(new
-        {
-            success = true,
-            data = result.Data.Items,
-            nextCursor = result.Data.NextCursor,
-            hasMore = result.Data.HasMore,
-            period = new {from, to}
-        });
     }
     private Guid GetUserIdFromToken()
     {

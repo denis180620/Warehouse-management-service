@@ -101,7 +101,7 @@ namespace WebCompositionService.Server.Controllers
             {
                 return BadRequest("User not identity");
             }
-            if (!int.TryParse(userIdStr, out var userId))
+            if (!Guid.TryParse(userIdStr, out var userId))
             {
                 return BadRequest("Invalid user identifier");
             }
@@ -116,7 +116,7 @@ namespace WebCompositionService.Server.Controllers
         {
             var userIdStr = User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
 
-            if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out var userId))
+            if (string.IsNullOrEmpty(userIdStr) || !Guid.TryParse(userIdStr, out var userId))
             {
                 // Возвращаем 200 с признаком неавторизованности, а не 401
                 return Ok(new { success = false, message = "Not authenticated" });

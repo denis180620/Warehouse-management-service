@@ -17,8 +17,8 @@ namespace WebCompositionService.Server.Services
         Task<AuthResponse> RegisterRequest(RegisterRequest request);
         Task<AuthResponse> LoginRequest(LoginRequest request);
         Task<AuthResponse> RefreshTokenAsync(string refreshToken);  // ← string, не int!
-        Task<bool> LogoutAsync(int userId);
-        Task<User?> GetCurrentAsync(int userId);
+        Task<bool> LogoutAsync(Guid userId);
+        Task<User?> GetCurrentAsync(Guid userId);
     }
 
     public class AuthServices : IAuthServices
@@ -75,18 +75,26 @@ namespace WebCompositionService.Server.Services
                     return AuthResponse.Failure($"Ошибка регистрации: {errors}");
                 }
 
+                // ⚠️ ВАЖНО: Получаем пользователя заново из базы
+                var createdUser = await _userManager.FindByEmailAsync(request.Email);
+                if (createdUser == null)
+                {
+                    return AuthResponse.Failure("Ошибка получения созданного пользователя");
+                }
+
                 // Создание роли "User" если её нет
                 if (!await _roleManager.RoleExistsAsync("User"))
                 {
                     await _roleManager.CreateAsync(new Role { Name = "User", Description = "Обычный пользователь" });
                 }
 
-                await _userManager.AddToRoleAsync(user, "User");
+                // Используем createdUser, а не user
+                await _userManager.AddToRoleAsync(createdUser, "User");
 
                 _logger.LogInformation("Пользователь {Email} зарегистрирован", request.Email);
 
-                var tokens = await GenerateTokensAsync(user);
-                return AuthResponse.Ok(tokens.AccessToken, tokens.RefreshToken, user.FullName);
+                var tokens = await GenerateTokensAsync(createdUser);
+                return AuthResponse.Ok(tokens.AccessToken, tokens.RefreshToken, createdUser.FullName);
             }
             catch (Exception ex)
             {
@@ -157,7 +165,7 @@ namespace WebCompositionService.Server.Services
             }
         }
 
-        public async Task<bool> LogoutAsync(int userId)
+        public async Task<bool> LogoutAsync(Guid userId)
         {
             try
             {
@@ -181,7 +189,7 @@ namespace WebCompositionService.Server.Services
             }
         }
 
-        public async Task<User?> GetCurrentAsync(int userId)
+        public async Task<User?> GetCurrentAsync(Guid userId)
         {
             return await _userManager.FindByIdAsync(userId.ToString());
         }
